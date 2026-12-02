@@ -45,6 +45,8 @@ OFFLINE_ENV = (
     "NPM_CONFIG_OFFLINE=true",
     "NPM_CONFIG_PREFER_OFFLINE=true",
     "GOPROXY=off",
+    # litellm fetches its model cost map from GitHub on import, which fails with no network.
+    "LITELLM_LOCAL_MODEL_COST_MAP=True",
 )
 
 
