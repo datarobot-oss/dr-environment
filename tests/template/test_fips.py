@@ -95,17 +95,32 @@ def test_the_openssl_cnf_patch_drops_the_legacy_provider(tmp_path: Path) -> None
     assert "default_properties = fips=yes" in patched
 
 
-def test_the_openssl_cnf_patch_is_the_last_build_step_of_the_final_stage(tmp_path: Path) -> None:
-    """The patch removes sha1, sha224 and md5 from OpenSSL. apk and pip need them, so a build
-    step that runs either after the patch fails.
+def test_the_base_stage_does_not_patch_openssl_cnf(tmp_path: Path) -> None:
+    """The patch removes sha1, sha224 and md5 from OpenSSL. apk and pip need them, so every
+    build step that runs either must come before the patch.
     """
-    base = _run_commands(_base_fragment(tmp_path / "base"))
-    offline = _run_commands(_offline_fragment(tmp_path / "offline", fips=True))
-    plain = _run_commands(_offline_fragment(tmp_path / "plain", fips=False))
+    commands = _run_commands(_base_fragment(tmp_path))
 
-    assert not any("openssl.cnf" in command for command in base)
-    assert "openssl.cnf" in offline[-1]
-    assert not any("openssl.cnf" in command for command in plain)
+    assert not any("openssl.cnf" in command for command in commands)
+
+
+def test_the_openssl_cnf_patch_follows_the_preinstall_and_precedes_only_the_hashlib_check(
+    tmp_path: Path,
+) -> None:
+    fragment = _offline_fragment(tmp_path, fips=True, preinstall=("example==1.0",))
+    commands = _run_commands(fragment)
+    patch = commands.index(_run_instruction(fragment, "openssl.cnf"))
+
+    assert commands.index(_run_instruction(fragment, "uv pip install --system")) < patch
+    assert commands[patch + 1 :] == [
+        'python -c "import hashlib; hashlib.md5(usedforsecurity=False)"'
+    ]
+
+
+def test_the_plain_offline_stage_does_not_patch_openssl_cnf(tmp_path: Path) -> None:
+    commands = _run_commands(_offline_fragment(tmp_path, fips=False))
+
+    assert not any("openssl.cnf" in command for command in commands)
 
 
 def test_the_fips_base_builds_crypto_from_source_and_turns_on_go_fips(tmp_path: Path) -> None:

@@ -100,6 +100,9 @@ RUN sed -i -e '/^CHAINGUARD_LEGACY_ALLOWED = 1$/d' \
     && grep -q '^default = default_sect$' /etc/ssl/openssl.cnf \
     && ! grep -q -e legacy -e CHAINGUARD /etc/ssl/openssl.cnf
 
+# Nothing else runs after the patch, so fail here if it leaves Python unable to import hashlib.
+RUN python -c "import hashlib; hashlib.md5(usedforsecurity=False)"
+
 {% endif -%}
 USER notebooks
 
