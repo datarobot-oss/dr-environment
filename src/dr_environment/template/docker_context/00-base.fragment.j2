@@ -112,21 +112,8 @@ RUN apk add --no-cache graphviz openblas openssh-server \
 RUN apk add --no-cache rust sqlite go
 {% if fips_base_image %}
 # FIPS 140-3: keep all crypto in the base's FIPS OpenSSL. Every later stage, and every build
-# FROM this image, inherits the settings below.
+# FROM this image, inherits the settings below. The openssl.cnf patch is in 99-offline.
 #
-# Swap Chainguard's legacy provider for OpenSSL's default provider: the legacy one lets plain
-# hashlib.md5() through. The default provider still serves md5(usedforsecurity=False), which
-# hashlib needs at import. Same patch as datarobot/buzok#4816.
-RUN sed -i -e '/^CHAINGUARD_LEGACY_ALLOWED = 1$/d' \
-           -e 's/^legacy = legacy_sect$/default = default_sect/' \
-           -e 's/^\[legacy_sect\]$/[default_sect]/' \
-           -e 's/^activate = \$ENV::CHAINGUARD_LEGACY_ALLOWED$/activate = 1/' \
-           -e '/^identity = chainguard-fips-allowed$/d' \
-           -e '/^module = legacy\.so$/d' \
-           -e '/^enable-legacy-allowed = /d' /etc/ssl/openssl.cnf \
-    && grep -q '^default = default_sect$' /etc/ssl/openssl.cnf \
-    && ! grep -q -e legacy -e CHAINGUARD /etc/ssl/openssl.cnf
-
 # PyPI wheels of cryptography and grpcio carry their own OpenSSL and BoringSSL. uv and pip
 # build both from source against the system OpenSSL instead, here and at deploy time.
 # CXXFLAGS: Chainguard's -fno-delete-null-pointer-checks breaks the abseil build inside grpcio.

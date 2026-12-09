@@ -51,11 +51,17 @@ def _offline_fragment(tmp_path: Path, *, fips: bool, preinstall: tuple[str, ...]
     return (tmp_path / "dockerfile.d" / "99-offline.fragment").read_text(encoding="utf-8")
 
 
+def _run_commands(fragment: str) -> list[str]:
+    """Return the shell command of every RUN instruction, in order."""
+    matches = re.finditer(r"^RUN (.*?)(?<!\\)\n", fragment, re.MULTILINE | re.DOTALL)
+    return [match.group(1) for match in matches]
+
+
 def _run_instruction(fragment: str, marker: str) -> str:
     """Return the shell command of the RUN instruction that contains *marker*."""
-    for match in re.finditer(r"^RUN (.*?)(?<!\\)\n", fragment, re.MULTILINE | re.DOTALL):
-        if marker in match.group(1):
-            return match.group(1)
+    for command in _run_commands(fragment):
+        if marker in command:
+            return command
     raise AssertionError(f"no RUN instruction contains {marker!r}")
 
 
@@ -72,7 +78,7 @@ def test_the_openssl_cnf_patch_drops_the_legacy_provider(tmp_path: Path) -> None
     """
     cnf = tmp_path / "openssl.cnf"
     shutil.copy(FIXTURES / "chainguard-openssl.cnf", cnf)
-    command = _run_instruction(_base_fragment(tmp_path), "openssl.cnf")
+    command = _run_instruction(_offline_fragment(tmp_path / "ctx", fips=True), "openssl.cnf")
 
     result = subprocess.run(
         ["bash", "-c", command.replace("/etc/ssl/openssl.cnf", str(cnf))],
@@ -87,6 +93,19 @@ def test_the_openssl_cnf_patch_drops_the_legacy_provider(tmp_path: Path) -> None
     assert "CHAINGUARD" not in patched
     assert "[default_sect]\nactivate = 1" in patched
     assert "default_properties = fips=yes" in patched
+
+
+def test_the_openssl_cnf_patch_is_the_last_build_step_of_the_final_stage(tmp_path: Path) -> None:
+    """The patch removes sha1, sha224 and md5 from OpenSSL. apk and pip need them, so a build
+    step that runs either after the patch fails.
+    """
+    base = _run_commands(_base_fragment(tmp_path / "base"))
+    offline = _run_commands(_offline_fragment(tmp_path / "offline", fips=True))
+    plain = _run_commands(_offline_fragment(tmp_path / "plain", fips=False))
+
+    assert not any("openssl.cnf" in command for command in base)
+    assert "openssl.cnf" in offline[-1]
+    assert not any("openssl.cnf" in command for command in plain)
 
 
 def test_the_fips_base_builds_crypto_from_source_and_turns_on_go_fips(tmp_path: Path) -> None:
