@@ -112,6 +112,24 @@ Defaults:
 dr environment template --template-path . --no-tarball
 ```
 
+### Profiles
+
+`--profile` selects the tools the image carries. Every profile builds one image that packs the
+dependencies of every component, and every profile keeps Python, `uv`, the offline caches and
+`/opt/code/start_server.sh`.
+
+| Profile | Adds to the runtime tools | Use |
+| --- | --- | --- |
+| `full` (default) | Node, Task, the `dr` CLI, copier, Pulumi with its plugins, OpenCode, `gh` and `openssh-server` | Develop and deploy in a Codespace |
+| `dev` | The same as `full`, without OpenCode, `gh` and `openssh-server` | Develop and deploy, with fewer tools to scan |
+| `runtime` | Nothing | Run a deployed app |
+
+A `runtime` image has no Node, so it skips the npm cache and cannot build a frontend.
+
+```bash
+dr environment template --template-path . --profile runtime
+```
+
 ### FIPS 140-3
 
 On a FIPS 140-3 install, an execution environment does not start unless its base ships

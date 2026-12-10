@@ -25,6 +25,7 @@ import pytest
 import yaml
 
 from dr_environment.template.build import build, create_tarball
+from dr_environment.template.models import Profile
 from dr_environment.template.render import docker_context_root
 from dr_environment.template.validate import ValidationError
 
@@ -154,6 +155,71 @@ def test_component_cache_stages_build_from_kernel_and_reach_the_image_through_th
         "cache-frontend",
     }
     assert set(_STAGE_REF.findall(dockerfile.split("AS offline", 1)[1])) == {"merged-caches"}
+
+
+# The line only that tool's install carries, so a tool named in another instruction is not a hit.
+TOOL_INSTALLS = {
+    "node": "nodejs.org/dist",
+    "dr": "datarobot-oss/cli/releases",
+    "pulumi": "get.pulumi.com",
+    "opencode": "opencode.ai/install",
+    "gh": "apk add --no-cache gh",
+    "openssh-server": "openssh-server",
+}
+
+
+@pytest.mark.parametrize(
+    ("profile", "tools"),
+    [
+        (Profile.FULL, set(TOOL_INSTALLS)),
+        (Profile.DEV, {"node", "dr", "pulumi"}),
+        (Profile.RUNTIME, set()),
+    ],
+)
+def test_profile_installs_only_its_tools(
+    template: Path, tmp_path: Path, profile: Profile, tools: set[str]
+) -> None:
+    context = build(template, tmp_path / "ctx", tarball=False, profile=profile)
+    dockerfile = _instructions((context / "Dockerfile").read_text(encoding="utf-8"))
+
+    installed = {tool for tool, marker in TOOL_INSTALLS.items() if marker in dockerfile}
+
+    assert installed == tools
+
+
+@pytest.mark.parametrize("profile", list(Profile))
+def test_every_profile_keeps_uv_and_the_custom_model_entrypoint(
+    template: Path, tmp_path: Path, profile: Profile
+) -> None:
+    """The deployed model starts from `/opt/code/start_server.sh`, which runs `uv sync` against
+    the baked cache, so no profile may drop either.
+    """
+    context = build(template, tmp_path / "ctx", tarball=False, profile=profile)
+    dockerfile = _instructions((context / "Dockerfile").read_text(encoding="utf-8"))
+
+    assert "astral.sh/uv/install.sh" in dockerfile
+    assert "COPY kernel/start_server_custom_model.sh /opt/code/start_server.sh" in dockerfile
+    assert "UV_OFFLINE=1" in dockerfile.split("AS offline", 1)[1]
+
+
+@pytest.mark.parametrize(
+    ("profile", "stages"),
+    [
+        (Profile.FULL, ["cache-agent_app", "cache-frontend"]),
+        (Profile.DEV, ["cache-agent_app", "cache-frontend"]),
+        (Profile.RUNTIME, ["cache-agent_app"]),
+    ],
+)
+def test_npm_cache_stage_is_built_only_where_the_image_has_node(
+    template: Path, tmp_path: Path, profile: Profile, stages: list[str]
+) -> None:
+    """A cache stage builds `FROM kernel` and runs `npm ci`, so without Node it would fail."""
+    context = build(template, tmp_path / "ctx", tarball=False, profile=profile)
+    dockerfile = _instructions((context / "Dockerfile").read_text(encoding="utf-8"))
+
+    assert re.findall(r"^FROM\s+kernel\s+AS\s+(cache-\S+)\s*$", dockerfile, re.M | re.I) == stages
+    assert set(_STAGE_REF.findall(_merge_stage(dockerfile))) == set(stages)
+    assert (context / "components" / "frontend").exists() == ("cache-frontend" in stages)
 
 
 def test_template_versions_file_overrides_the_built_in_defaults(context: Path) -> None:

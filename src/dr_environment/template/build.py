@@ -26,7 +26,7 @@ from dr_environment.template.cache.stages import CacheStage, write_component_cac
 from dr_environment.template.discover import discover_components
 from dr_environment.template.hooks import run_environment_hook
 from dr_environment.template.layout import layout_components
-from dr_environment.template.models import ComponentStrategy, Ecosystem
+from dr_environment.template.models import ComponentStrategy, Ecosystem, Profile
 from dr_environment.template.render import (
     assemble_dockerfile,
     copy_fragment_assets,
@@ -54,6 +54,7 @@ def build(
     *,
     tarball: bool = True,
     python_version: str | None = None,
+    profile: Profile = Profile.FULL,
     fips_base_image: str | None = None,
 ) -> Path:
     template_path = template_path.resolve()
@@ -94,9 +95,9 @@ def build(
         # CLI override wins outright over whatever (if anything) versions.yaml states.
         versions = {**versions, "python": {"version": python_version}}
     copy_fragment_assets(docker_context)
-    render_base_fragment(docker_context, versions, fips_base_image=fips_base_image)
+    render_base_fragment(docker_context, versions, profile=profile, fips_base_image=fips_base_image)
     render_user_fragment(docker_context)
-    render_versions_fragment(docker_context, versions)
+    render_versions_fragment(docker_context, versions, profile=profile)
     render_build_deps_fragment(docker_context)
     render_kernel_setup_fragment(docker_context)
 
@@ -106,6 +107,12 @@ def build(
             stages[component.name] = run_environment_hook(component, docker_context)
         elif component.strategy == ComponentStrategy.DEFAULT:
             inspect_component(component)
+            if profile == Profile.RUNTIME:
+                # The runtime image has no Node, so an npm cache stage could not run `npm ci`,
+                # and a deployed app reads no npm cache.
+                component.manifests = [
+                    info for info in component.manifests if info.ecosystem != Ecosystem.NPM
+                ]
             layout_components([component], docker_context)
 
     active = [c for c in components if c.strategy == ComponentStrategy.DEFAULT and c.manifests]

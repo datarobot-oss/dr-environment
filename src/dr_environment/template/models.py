@@ -27,6 +27,14 @@ class Ecosystem(StrEnum):
     GO = "go"
 
 
+class Profile(StrEnum):
+    """Which tools the image carries on top of the Python runtime and the offline caches."""
+
+    FULL = "full"
+    DEV = "dev"
+    RUNTIME = "runtime"
+
+
 class LockfileStatus(StrEnum):
     OK = "ok"
     MISSING = "missing"

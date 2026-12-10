@@ -24,6 +24,7 @@ from pathlib import Path
 import click
 
 from dr_environment.template import build
+from dr_environment.template.models import Profile
 from dr_environment.template.versions import SUPPORTED_PYTHON_VERSIONS
 
 # Customer-facing mirror of Chainguard's python-fips (FLEET-1060). Pulling it needs
@@ -75,6 +76,14 @@ def cli() -> None:
     "python.version (and its default) if set.",
 )
 @click.option(
+    "--profile",
+    type=click.Choice([profile.value for profile in Profile]),
+    default=Profile.FULL.value,
+    show_default=True,
+    help="Which tools the image carries. full: everything. dev: no OpenCode, gh or "
+    "openssh-server. runtime: Python, uv and the offline caches only, for deployed apps.",
+)
+@click.option(
     "--fips",
     is_flag=True,
     help="Build on Chainguard python-fips instead of public Wolfi, for FIPS 140-3 installs.",
@@ -92,6 +101,7 @@ def template_cmd(
     target: str,
     no_tarball: bool,
     python_version: str | None,
+    profile: str,
     fips: bool,
     fips_base_image: str,
 ) -> None:
@@ -100,6 +110,7 @@ def template_cmd(
         template_path.resolve(),
         Path(target),
         python_version=python_version,
+        profile=Profile(profile),
         fips_base_image=fips_base_image if fips else None,
         tarball=not no_tarball,
     )

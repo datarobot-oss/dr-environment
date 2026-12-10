@@ -154,6 +154,10 @@ GOPROXY=off
 
 Caches live at `/opt/cache/uv`, `/opt/cache/npm`, `/opt/cache/go/`. `setup-caches.sh` re-exports these for login shells; `NOTEBOOKS_AIR_GAP=1` applies the same offline overrides.
 
+### Profiles
+
+`--profile full|dev|runtime` only removes tools; it never changes what the caches hold for a Python component. `render.py:_profile_tools` turns the profile into two flags for the `00-base` and `02-versions` fragments: `dev_tools` (Node, Task, `dr` CLI, copier, Pulumi and plugins; off for `runtime`) and `full_tools` (OpenCode, `gh`, `openssh-server`; on only for `full`). A new tool goes behind one of them unless every profile needs it. `runtime` has no Node, so `build.py` drops npm manifests from every component, because an npm cache stage runs `npm ci` and would fail.
+
 ### versions.yaml integration
 
 The application template's `.datarobot/cli/versions.yaml` drives:

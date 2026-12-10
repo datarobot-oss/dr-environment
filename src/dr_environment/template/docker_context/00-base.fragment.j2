@@ -105,7 +105,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # versions.yaml tools are installed in 02-versions.fragment (after 01-user).
 # Notebook/kernel setup is in 03-kernel.fragment.
 # hadolint ignore=DL3018,DL3059
-RUN apk add --no-cache graphviz openblas openssh-server \
+RUN apk add --no-cache graphviz openblas {% if full_tools %}openssh-server {% endif %}\
     gzip zip unzip curl wget vim nano procps tzdata \
     && rm -f /etc/ssh/ssh_host_*
 # hadolint ignore=DL3018,DL3059

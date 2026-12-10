@@ -88,6 +88,36 @@ def test_template_command_python_version_overrides_versions_yaml(
     assert "ARG PYTHON_VERSION=3.13" in fragment
 
 
+def test_template_command_profile_defaults_to_full_and_selects_the_tools(
+    template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    args = ["template", "--template-path", str(template), "--no-tarball"]
+    dockerfile = Path("docker_context/Dockerfile")
+
+    result = CliRunner().invoke(cli, args)
+    assert result.exit_code == 0, result.output
+    assert "get.pulumi.com" in dockerfile.read_text(encoding="utf-8")
+
+    result = CliRunner().invoke(cli, [*args, "--profile", "runtime"])
+    assert result.exit_code == 0, result.output
+    assert "get.pulumi.com" not in dockerfile.read_text(encoding="utf-8")
+
+
+def test_template_command_rejects_an_unknown_profile(
+    template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(
+        cli, ["template", "--template-path", str(template), "--profile", "lean"]
+    )
+
+    assert result.exit_code == 2
+    assert "'full', 'dev', 'runtime'" in result.output
+    assert not Path("docker_context").exists()
+
+
 def test_template_command_fips_uses_the_python_fips_base_and_the_env_override(
     template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -25,6 +25,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from dr_environment.template.cache.stages import UV_CACHE, WHEELHOUSE, CacheStage
+from dr_environment.template.models import Profile
 from dr_environment.template.versions import parse_tool_versions, python_version
 
 #: Packages the --fips image builds from source against the system OpenSSL. The base
@@ -50,8 +51,22 @@ def copy_fragment_assets(docker_context: Path) -> None:
         shutil.copytree(src, docker_context / name, ignore=shutil.ignore_patterns("__pycache__"))
 
 
+def _profile_tools(profile: Profile) -> dict[str, bool]:
+    """Return the fragment flags for *profile*.
+
+    ``dev_tools`` covers what a Codespace needs to develop and deploy an app: Node, Task, the
+    dr CLI and Pulumi. ``full_tools`` covers the extras only the full image has: OpenCode, gh
+    and openssh-server.
+    """
+    return {"dev_tools": profile != Profile.RUNTIME, "full_tools": profile == Profile.FULL}
+
+
 def render_base_fragment(
-    docker_context: Path, versions: dict, *, fips_base_image: str | None = None
+    docker_context: Path,
+    versions: dict,
+    *,
+    profile: Profile = Profile.FULL,
+    fips_base_image: str | None = None,
 ) -> None:
     """Render the base stage; ``fips_base_image`` (repository, no tag) swaps Wolfi for it."""
     env = _jinja_env()
@@ -61,6 +76,7 @@ def render_base_fragment(
         python_version=python_version(versions),
         target_platform="linux/amd64",
         fips_base_image=fips_base_image,
+        **_profile_tools(profile),
     )
     dockerfile_d = docker_context / "dockerfile.d"
     dockerfile_d.mkdir(parents=True, exist_ok=True)
@@ -75,7 +91,9 @@ def render_user_fragment(docker_context: Path) -> None:
     (dockerfile_d / "01-user.fragment").write_text(content, encoding="utf-8")
 
 
-def render_versions_fragment(docker_context: Path, versions: dict) -> None:
+def render_versions_fragment(
+    docker_context: Path, versions: dict, *, profile: Profile = Profile.FULL
+) -> None:
     env = _jinja_env()
     template = env.get_template("02-versions.fragment.j2")
     tools = parse_tool_versions(versions)
@@ -91,6 +109,7 @@ def render_versions_fragment(docker_context: Path, versions: dict) -> None:
         datarobot_version=tools.datarobot,
         pulumi_datarobot_version=tools.pulumi_datarobot,
         pulumi_command_version=tools.pulumi_command,
+        **_profile_tools(profile),
     )
     dockerfile_d = docker_context / "dockerfile.d"
     (dockerfile_d / "02-versions.fragment").write_text(content, encoding="utf-8")

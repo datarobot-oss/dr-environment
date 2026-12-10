@@ -36,9 +36,11 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # hadolint ignore=DL3018,DL3059
 RUN apk add --no-cache git
 
+{% if full_tools %}
 # GitHub CLI, for offline use. A stopgap: not version-managed like the tools below. Drop when unused.
 # hadolint ignore=DL3018,DL3059
 RUN apk add --no-cache gh
+{% endif %}
 
 USER $UNAME
 # UV_CACHE_DIR points at the baked offline cache so tools installed here (copier,
@@ -57,7 +59,8 @@ ENV HOME=/home/notebooks \
 # versions.yaml — uv ({{ uv_version }})
 RUN curl -LsSf https://astral.sh/uv/install.sh | env UV_VERSION="{{ uv_version }}" sh
 
-# copier (>= {{ copier_version }}; default when not listed in the application template). versions.yaml states a
+{% if dev_tools %}
+# copier (>={{ copier_version }}; default when not listed in the application template). versions.yaml states a
 # floor, so install the newest release above it; an exact pin can name a broken release.
 RUN uv tool install "copier>={{ copier_version }}"
 
@@ -103,11 +106,15 @@ RUN curl -fsSL -o /tmp/dr.tar.gz \
     && rm -rf /tmp/dr-extract /tmp/dr.tar.gz
 
 RUN dr plugin install xp \
+{%- if full_tools %}
     && dr plugin install opencode \
+{%- endif %}
     && dr plugin install assist
 
+{% if full_tools %}
 # Pre-install datarobot skills for opencode
 RUN npx -y ai-agent-skills install datarobot-oss/datarobot-agent-skills --agent opencode
+{% endif %}
 
 # Pre-create the Agent Assist venv by running its own plugin script, so wheel selection,
 # Python pin, and dependency resolution stay exactly whatever dr-assist.sh itself does
@@ -130,9 +137,12 @@ RUN pulumi plugin install resource datarobot "$PULUMI_DATAROBOT_VERSION" \
 # versions.yaml — pulumi-command provider ({{ pulumi_command_version }}; default when not listed in the application template)
 RUN pulumi plugin install resource command "$PULUMI_COMMAND_VERSION"
 
+{% if full_tools %}
 # versions.yaml — opencode ({{ opencode_version }})
 RUN curl -fsSL -o /tmp/opencode-install.sh https://opencode.ai/install \
     && bash /tmp/opencode-install.sh --no-modify-path -v "$OPENCODE_VERSION" \
     && rm /tmp/opencode-install.sh
+{% endif %}
+{% endif %}
 
 ENV PATH="/home/notebooks/.local/bin:$PATH"
