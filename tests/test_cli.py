@@ -88,20 +88,33 @@ def test_template_command_python_version_overrides_versions_yaml(
     assert "ARG PYTHON_VERSION=3.13" in fragment
 
 
-def test_template_command_profile_defaults_to_full_and_selects_the_tools(
-    template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("profile_args", "opencode", "pulumi"),
+    [
+        ([], True, True),
+        (["--profile", "full"], True, True),
+        (["--profile", "dev"], False, True),
+        (["--profile", "runtime"], False, False),
+    ],
+)
+def test_template_command_profile_selects_the_tools(
+    template: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    profile_args: list[str],
+    opencode: bool,
+    pulumi: bool,
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    args = ["template", "--template-path", str(template), "--no-tarball"]
-    dockerfile = Path("docker_context/Dockerfile")
 
-    result = CliRunner().invoke(cli, args)
-    assert result.exit_code == 0, result.output
-    assert "get.pulumi.com" in dockerfile.read_text(encoding="utf-8")
+    result = CliRunner().invoke(
+        cli, ["template", "--template-path", str(template), "--no-tarball", *profile_args]
+    )
 
-    result = CliRunner().invoke(cli, [*args, "--profile", "runtime"])
     assert result.exit_code == 0, result.output
-    assert "get.pulumi.com" not in dockerfile.read_text(encoding="utf-8")
+    dockerfile = Path("docker_context/Dockerfile").read_text(encoding="utf-8")
+    assert ("opencode.ai/install" in dockerfile) == opencode
+    assert ("get.pulumi.com" in dockerfile) == pulumi
 
 
 def test_template_command_rejects_an_unknown_profile(

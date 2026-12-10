@@ -53,12 +53,17 @@ class ValidationError(Exception):
         super().__init__("\n".join(errors))
 
 
-def inspect_component(component: Component) -> list[ManifestInfo]:
-    """Detect manifests and lockfile status; only a missing validation tool raises."""
+def inspect_component(
+    component: Component, skip: frozenset[Ecosystem] = frozenset()
+) -> list[ManifestInfo]:
+    """Detect manifests and lockfile status, ignoring the `skip` ecosystems and their tools.
+
+    Only a missing validation tool raises.
+    """
     manifests: list[ManifestInfo] = []
     for manifest_name, lock_name, ecosystem, _fix in MANIFEST_SPECS:
         manifest = find_manifest_file(component.source_dir, manifest_name)
-        if manifest is None:
+        if manifest is None or ecosystem in skip:
             continue
         lockfile = manifest.parent / lock_name
         info = ManifestInfo(
@@ -72,20 +77,20 @@ def inspect_component(component: Component) -> list[ManifestInfo]:
     return manifests
 
 
-def validate_component(component: Component) -> None:
-    """Validate lockfiles for a component; raise ValidationError on failure."""
+def validate_component(component: Component, skip: frozenset[Ecosystem] = frozenset()) -> None:
+    """Validate lockfiles, ignoring the `skip` ecosystems. Raise ValidationError on failure."""
     if component.strategy == ComponentStrategy.SKIP:
         return
 
     errors: list[str] = []
-    manifests = inspect_component(component)
+    manifests = inspect_component(component, skip)
 
     if component.strategy == ComponentStrategy.DEFAULT and not manifests:
         return
 
     for manifest_name, lock_name, ecosystem, fix_cmd in MANIFEST_SPECS:
         manifest = find_manifest_file(component.source_dir, manifest_name)
-        if manifest is None:
+        if manifest is None or ecosystem in skip:
             continue
         lockfile = manifest.parent / lock_name
         status, message = _check_lockfile(manifest, lockfile, ecosystem)
@@ -99,11 +104,11 @@ def validate_component(component: Component) -> None:
         raise ValidationError(errors)
 
 
-def validate_all(components: list[Component]) -> None:
+def validate_all(components: list[Component], skip: frozenset[Ecosystem] = frozenset()) -> None:
     errors: list[str] = []
     for component in components:
         try:
-            validate_component(component)
+            validate_component(component, skip)
         except ValidationError as exc:
             errors.extend(exc.errors)
     if errors:

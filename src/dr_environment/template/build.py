@@ -72,8 +72,12 @@ def build(
         )
     versions_file = template_path / ".datarobot/cli/versions.yaml"
 
+    # The runtime image has no Node, so an npm cache stage could not run `npm ci` and a deployed
+    # app reads no npm cache. Skipping the ecosystem also spares the host `npm` for the lock check.
+    skipped = frozenset({Ecosystem.NPM}) if profile == Profile.RUNTIME else frozenset()
+
     components = discover_components(template_path)
-    validate_all(components)
+    validate_all(components, skipped)
     if fips_base_image and (apps := count_custom_apps(template_path)) > 1:
         raise ValidationError(
             [
@@ -82,7 +86,7 @@ def build(
             ]
         )
     for component in components:
-        inspect_component(component)
+        inspect_component(component, skipped)
 
     if docker_context.exists():
         shutil.rmtree(docker_context)
@@ -106,13 +110,7 @@ def build(
         if component.strategy == ComponentStrategy.HOOK:
             stages[component.name] = run_environment_hook(component, docker_context)
         elif component.strategy == ComponentStrategy.DEFAULT:
-            inspect_component(component)
-            if profile == Profile.RUNTIME:
-                # The runtime image has no Node, so an npm cache stage could not run `npm ci`,
-                # and a deployed app reads no npm cache.
-                component.manifests = [
-                    info for info in component.manifests if info.ecosystem != Ecosystem.NPM
-                ]
+            inspect_component(component, skipped)
             layout_components([component], docker_context)
 
     active = [c for c in components if c.strategy == ComponentStrategy.DEFAULT and c.manifests]

@@ -120,11 +120,13 @@ dependencies of every component, and every profile keeps Python, `uv`, the offli
 
 | Profile | Adds to the runtime tools | Use |
 | --- | --- | --- |
-| `full` (default) | Node, Task, the `dr` CLI, copier, Pulumi with its plugins, OpenCode, `gh` and `openssh-server` | Develop and deploy in a Codespace |
+| `full` (default) | Node, Task, the `dr` CLI with its plugins, copier, `drdev`, Pulumi with its plugins, OpenCode, `gh` and `openssh-server` | Develop and deploy in a Codespace |
 | `dev` | The same as `full`, without OpenCode, `gh` and `openssh-server` | Develop and deploy, with fewer tools to scan |
 | `runtime` | Nothing | Run a deployed app |
 
-A `runtime` image has no Node, so it skips the npm cache and cannot build a frontend.
+A `runtime` image has no Node, so it skips the npm cache and the npm lockfile check, and cannot build a frontend. A component whose environment hook runs `npm` still needs a profile with Node.
+
+`dev` and `runtime` have no `openssh-server`. `kernel/start_server_codespaces.sh` still starts `sshd`, so a Codespace from either image has no SSH.
 
 ```bash
 dr environment template --template-path . --profile runtime

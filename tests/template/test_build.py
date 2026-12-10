@@ -17,9 +17,11 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import tarfile
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -160,11 +162,28 @@ def test_component_cache_stages_build_from_kernel_and_reach_the_image_through_th
 # The line only that tool's install carries, so a tool named in another instruction is not a hit.
 TOOL_INSTALLS = {
     "node": "nodejs.org/dist",
+    "task": "taskfile.dev/install.sh",
     "dr": "datarobot-oss/cli/releases",
+    "copier": 'uv tool install "copier',
+    "drdev": 'uv tool install --force "datarobot[core]',
     "pulumi": "get.pulumi.com",
+    "pulumi-datarobot": "pulumi plugin install resource datarobot",
+    "pulumi-command": "pulumi plugin install resource command",
     "opencode": "opencode.ai/install",
+    "opencode-plugin": "dr plugin install opencode",
+    "agent-skills": "ai-agent-skills install",
     "gh": "apk add --no-cache gh",
     "openssh-server": "openssh-server",
+}
+DEV_TOOLS = {
+    "node",
+    "task",
+    "dr",
+    "copier",
+    "drdev",
+    "pulumi",
+    "pulumi-datarobot",
+    "pulumi-command",
 }
 
 
@@ -172,7 +191,7 @@ TOOL_INSTALLS = {
     ("profile", "tools"),
     [
         (Profile.FULL, set(TOOL_INSTALLS)),
-        (Profile.DEV, {"node", "dr", "pulumi"}),
+        (Profile.DEV, DEV_TOOLS),
         (Profile.RUNTIME, set()),
     ],
 )
@@ -220,6 +239,34 @@ def test_npm_cache_stage_is_built_only_where_the_image_has_node(
     assert re.findall(r"^FROM\s+kernel\s+AS\s+(cache-\S+)\s*$", dockerfile, re.M | re.I) == stages
     assert set(_STAGE_REF.findall(_merge_stage(dockerfile))) == set(stages)
     assert (context / "components" / "frontend").exists() == ("cache-frontend" in stages)
+
+
+@pytest.fixture
+def no_npm_on_the_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make `npm` missing as if the build host had no Node, and leave every other tool real."""
+    real_run = subprocess.run
+
+    def run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        if cmd[0] == "npm":
+            raise FileNotFoundError(cmd[0])
+        return real_run(cmd, **kwargs)
+
+    monkeypatch.setattr("dr_environment.template.validate.subprocess.run", run)
+
+
+@pytest.mark.usefixtures("no_npm_on_the_host")
+def test_runtime_build_needs_no_npm_on_the_host(template: Path, tmp_path: Path) -> None:
+    context = build(template, tmp_path / "ctx", tarball=False, profile=Profile.RUNTIME)
+
+    assert (context / "Dockerfile").is_file()
+
+
+@pytest.mark.usefixtures("no_npm_on_the_host")
+def test_dev_build_checks_npm_lockfiles_on_the_host(template: Path, tmp_path: Path) -> None:
+    with pytest.raises(ValidationError) as exc:
+        build(template, tmp_path / "ctx", tarball=False, profile=Profile.DEV)
+
+    assert "'npm' is required" in "\n".join(exc.value.errors)
 
 
 def test_template_versions_file_overrides_the_built_in_defaults(context: Path) -> None:
