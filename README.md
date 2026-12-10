@@ -126,7 +126,9 @@ dependencies of every component, and every profile keeps Python, `uv`, the offli
 
 A `runtime` image has no Node, so it skips the npm cache and the npm lockfile check, and cannot build a frontend. A component whose environment hook runs `npm` still needs a profile with Node.
 
-`dev` and `runtime` have no `openssh-server`. `kernel/start_server_codespaces.sh` still starts `sshd`, so a Codespace from either image has no SSH.
+The `dev` and `runtime` tool lists come from the needs of one application. `runtime` fits a template whose start path uses Python only. A template that serves with Node needs `dev` or `full`. A template whose `.datarobot/cli/versions.yaml` lists a tool that the profile drops, such as OpenCode, needs a profile that keeps it. Check the start path, the component hooks and `versions.yaml` of a template before you choose a profile.
+
+`dev` and `runtime` have no `openssh-server`. `kernel/start_server_codespaces.sh` still tries to start `sshd` and carries on when the binary is missing, so a Codespace from either image starts the kernel gateway but has no SSH or SFTP access. A Codespace that needs SSH uses `full`.
 
 ```bash
 dr environment template --template-path . --profile runtime
