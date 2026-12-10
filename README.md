@@ -139,8 +139,8 @@ repository, without a tag.
 - `GODEBUG=fips140=on` for Go tools (`pulumi`, `task`, `gh`, `dr`).
 - A guard on `PYTHONPATH` (`/etc/datarobot-fips`, from datarobot-user-models) stops any Python
   process whose FIPS module fails, with exit 78. `DATAROBOT_FIPS_ENFORCE=false` turns it off.
-- OpenSSL's legacy provider is replaced by the default one, so `hashlib.md5()` raises and
-  `md5(usedforsecurity=False)` still works.
+- OpenSSL's legacy provider is replaced by the default one in the final stage, after every
+  build step, so `hashlib.md5()` raises in the image and `md5(usedforsecurity=False)` still works.
 
 Node and Pulumi's Go crypto are not FIPS-validated builds.
 

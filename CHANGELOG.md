@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.18
+- Fix the `--fips` image build on the current Chainguard base, which failed at `apk add openssl-dev`. The `openssl.cnf` patch leaves OpenSSL without sha1, sha224 and md5, so `apk` and `pip` fail after it. It now runs as the last build step of the final stage, followed by a check that `hashlib` still imports. The build and cache stages no longer run under the patched config, so a build-time use of md5, sha1 or sha224 passes there and fails at runtime.
+
 ## 0.1.17
 - Give a deployed model a writable `HOME` when the image's is read-only to it. Models run as uid 1000, and crewai failed on import creating its storage directory under the `notebooks` home.
 - Set `LITELLM_LOCAL_MODEL_COST_MAP=True` in the offline stage, so litellm reads its bundled model cost map on import instead of fetching one from GitHub.

@@ -85,6 +85,24 @@ RUN bad=$(find {{ uv_cache }} {{ wheelhouse }} /usr/lib/python3*/site-packages -
     && if [ -n "$bad" ]; then echo "not linked to the system OpenSSL: $bad"; exit 1; fi \
     && ! ls {{ wheelhouse }}/grpcio-*.whl {{ wheelhouse }}/cryptography-*.whl 2>/dev/null
 
+# Swap Chainguard's legacy provider for OpenSSL's default provider: the legacy one lets plain
+# hashlib.md5() through. The default provider still serves md5(usedforsecurity=False), which
+# hashlib needs at import. Same patch as datarobot/buzok#4816. It leaves OpenSSL without sha1,
+# sha224 and md5. After it, apk fails to read a repository index and pip fails to name its
+# cache and build tracker files, so it runs after every build step that uses either.
+RUN sed -i -e '/^CHAINGUARD_LEGACY_ALLOWED = 1$/d' \
+           -e 's/^legacy = legacy_sect$/default = default_sect/' \
+           -e 's/^\[legacy_sect\]$/[default_sect]/' \
+           -e 's/^activate = \$ENV::CHAINGUARD_LEGACY_ALLOWED$/activate = 1/' \
+           -e '/^identity = chainguard-fips-allowed$/d' \
+           -e '/^module = legacy\.so$/d' \
+           -e '/^enable-legacy-allowed = /d' /etc/ssl/openssl.cnf \
+    && grep -q '^default = default_sect$' /etc/ssl/openssl.cnf \
+    && ! grep -q -e legacy -e CHAINGUARD /etc/ssl/openssl.cnf
+
+# Nothing else runs after the patch, so fail here if it leaves Python unable to import hashlib.
+RUN python -c "import hashlib; hashlib.md5(usedforsecurity=False)"
+
 {% endif -%}
 USER notebooks
 
