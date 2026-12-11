@@ -88,6 +88,49 @@ def test_template_command_python_version_overrides_versions_yaml(
     assert "ARG PYTHON_VERSION=3.13" in fragment
 
 
+@pytest.mark.parametrize(
+    ("profile_args", "opencode", "pulumi"),
+    [
+        ([], True, True),
+        (["--profile", "full"], True, True),
+        (["--profile", "dev"], False, True),
+        (["--profile", "runtime"], False, False),
+    ],
+)
+def test_template_command_profile_selects_the_tools(
+    template: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    profile_args: list[str],
+    opencode: bool,
+    pulumi: bool,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(
+        cli, ["template", "--template-path", str(template), "--no-tarball", *profile_args]
+    )
+
+    assert result.exit_code == 0, result.output
+    dockerfile = Path("docker_context/Dockerfile").read_text(encoding="utf-8")
+    assert ("opencode.ai/install" in dockerfile) == opencode
+    assert ("get.pulumi.com" in dockerfile) == pulumi
+
+
+def test_template_command_rejects_an_unknown_profile(
+    template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(
+        cli, ["template", "--template-path", str(template), "--profile", "lean"]
+    )
+
+    assert result.exit_code == 2
+    assert "'full', 'dev', 'runtime'" in result.output
+    assert not Path("docker_context").exists()
+
+
 def test_template_command_fips_uses_the_python_fips_base_and_the_env_override(
     template: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

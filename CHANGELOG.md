@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.19
+- Add `--profile full|dev|runtime` to `dr environment template`. `full` is the default and keeps today's output. `dev` drops OpenCode, `gh` and `openssh-server`. `runtime` keeps Python, `uv`, the offline caches and `/opt/code/start_server.sh`, and drops Node, Task, the `dr` CLI and its plugins, copier, `drdev`, Pulumi and its plugins as well. A `runtime` image skips the npm cache and the npm lockfile check, since it has no Node to build a frontend. `dev` and `runtime` have no `openssh-server`, so a Codespace from either has no SSH or SFTP access. `runtime` fits a template that serves with Python only.
+
 ## 0.1.18
 - Fix the `--fips` image build on the current Chainguard base, which failed at `apk add openssl-dev`. The `openssl.cnf` patch leaves OpenSSL without sha1, sha224 and md5, so `apk` and `pip` fail after it. It now runs as the last build step of the final stage, followed by a check that `hashlib` still imports. The build and cache stages no longer run under the patched config, so a build-time use of md5, sha1 or sha224 passes there and fails at runtime.
 
