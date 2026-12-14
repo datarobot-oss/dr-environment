@@ -106,15 +106,11 @@ RUN curl -fsSL -o /tmp/dr.tar.gz \
     && rm -rf /tmp/dr-extract /tmp/dr.tar.gz
 
 RUN dr plugin install xp \
-{%- if full_tools %}
     && dr plugin install opencode \
-{%- endif %}
     && dr plugin install assist
 
-{% if full_tools %}
 # Pre-install datarobot skills for opencode
 RUN npx -y ai-agent-skills install datarobot-oss/datarobot-agent-skills --agent opencode
-{% endif %}
 
 # Pre-create the Agent Assist venv by running its own plugin script, so wheel selection,
 # Python pin, and dependency resolution stay exactly whatever dr-assist.sh itself does
@@ -137,12 +133,10 @@ RUN pulumi plugin install resource datarobot "$PULUMI_DATAROBOT_VERSION" \
 # versions.yaml — pulumi-command provider ({{ pulumi_command_version }}; default when not listed in the application template)
 RUN pulumi plugin install resource command "$PULUMI_COMMAND_VERSION"
 
-{% if full_tools %}
 # versions.yaml — opencode ({{ opencode_version }})
 RUN curl -fsSL -o /tmp/opencode-install.sh https://opencode.ai/install \
     && bash /tmp/opencode-install.sh --no-modify-path -v "$OPENCODE_VERSION" \
     && rm /tmp/opencode-install.sh
-{% endif %}
 {% endif %}
 
 ENV PATH="/home/notebooks/.local/bin:$PATH"

@@ -55,8 +55,8 @@ def _profile_tools(profile: Profile) -> dict[str, bool]:
     """Return the fragment flags for *profile*.
 
     ``dev_tools`` covers what a Codespace needs to develop and deploy an app: Node, Task, the
-    dr CLI and Pulumi. ``full_tools`` covers the extras only the full image has: OpenCode, gh
-    and openssh-server.
+    dr CLI, Pulumi, OpenCode and openssh-server. ``full_tools`` covers the extra only the full
+    image has: gh.
     """
     return {"dev_tools": profile != Profile.RUNTIME, "full_tools": profile == Profile.FULL}
 

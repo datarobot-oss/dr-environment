@@ -175,16 +175,7 @@ TOOL_INSTALLS = {
     "gh": "apk add --no-cache gh",
     "openssh-server": "openssh-server",
 }
-DEV_TOOLS = {
-    "node",
-    "task",
-    "dr",
-    "copier",
-    "drdev",
-    "pulumi",
-    "pulumi-datarobot",
-    "pulumi-command",
-}
+DEV_TOOLS = set(TOOL_INSTALLS) - {"gh"}
 
 
 @pytest.mark.parametrize(

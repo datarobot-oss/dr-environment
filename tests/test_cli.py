@@ -93,7 +93,7 @@ def test_template_command_python_version_overrides_versions_yaml(
     [
         ([], True, True),
         (["--profile", "full"], True, True),
-        (["--profile", "dev"], False, True),
+        (["--profile", "dev"], True, True),
         (["--profile", "runtime"], False, False),
     ],
 )
