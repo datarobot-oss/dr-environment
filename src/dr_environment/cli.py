@@ -80,8 +80,8 @@ def cli() -> None:
     type=click.Choice([profile.value for profile in Profile]),
     default=Profile.FULL.value,
     show_default=True,
-    help="Which tools the image carries. full: everything. dev: no OpenCode, gh or "
-    "openssh-server. runtime: Python, uv and the offline caches only, for deployed apps.",
+    help="Which tools the image carries. full: everything. dev: everything except gh. "
+    "runtime: Python, uv and the offline caches only, for deployed apps.",
 )
 @click.option(
     "--fips",

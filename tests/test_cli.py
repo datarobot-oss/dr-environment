@@ -89,12 +89,12 @@ def test_template_command_python_version_overrides_versions_yaml(
 
 
 @pytest.mark.parametrize(
-    ("profile_args", "opencode", "pulumi"),
+    ("profile_args", "opencode", "pulumi", "gh"),
     [
-        ([], True, True),
-        (["--profile", "full"], True, True),
-        (["--profile", "dev"], True, True),
-        (["--profile", "runtime"], False, False),
+        ([], True, True, True),
+        (["--profile", "full"], True, True, True),
+        (["--profile", "dev"], True, True, False),
+        (["--profile", "runtime"], False, False, False),
     ],
 )
 def test_template_command_profile_selects_the_tools(
@@ -104,6 +104,7 @@ def test_template_command_profile_selects_the_tools(
     profile_args: list[str],
     opencode: bool,
     pulumi: bool,
+    gh: bool,
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
@@ -115,6 +116,7 @@ def test_template_command_profile_selects_the_tools(
     dockerfile = Path("docker_context/Dockerfile").read_text(encoding="utf-8")
     assert ("opencode.ai/install" in dockerfile) == opencode
     assert ("get.pulumi.com" in dockerfile) == pulumi
+    assert ("apk add --no-cache gh" in dockerfile) == gh
 
 
 def test_template_command_rejects_an_unknown_profile(
