@@ -154,6 +154,10 @@ GOPROXY=off
 
 Caches live at `/opt/cache/uv`, `/opt/cache/npm`, `/opt/cache/go/`. `setup-caches.sh` re-exports these for login shells; `NOTEBOOKS_AIR_GAP=1` applies the same offline overrides.
 
+`TIKTOKEN_CACHE_DIR=/opt/cache/tiktoken` holds four encodings, downloaded at build time under the SHA-1 of each encoding's URL, the name tiktoken looks up. Add a name to the loop in `99-offline` when a component needs another encoding. Under `--fips`, tiktoken's own SHA-1 call for that name fails on the image's OpenSSL config, so the files load only once the caller passes `usedforsecurity=False` for it.
+
+`/opt/code/start_server.sh` picks the entry point from the uploaded files: `workflow.yaml` (agent), `custom.py` (DRUM custom model), then `app/` (MCP server).
+
 ### Profiles
 
 `--profile full|dev|runtime` only removes tools; it never changes what the caches hold for a Python component. `render.py:_profile_tools` turns the profile into two flags for the `00-base` and `02-versions` fragments: `dev_tools` (Node, Task, `dr` CLI and plugins, copier, `drdev`, Pulumi and plugins, OpenCode, `openssh-server`; off for `runtime`) and `full_tools` (`gh`; on only for `full`). A new tool goes behind one of them unless every profile needs it. `runtime` has no Node, so `build.py` passes `skip={Ecosystem.NPM}` to `validate_all` and `inspect_component`: an npm cache stage runs `npm ci` and would fail, and the host needs no `npm` for the lock check. A hook component writes its own cache stage, which the skip does not reach. The tool lists of `dev` and `runtime` come from the needs of one application, so name the template that needs a tool before you move it between profiles.
