@@ -169,7 +169,7 @@ TOOL_INSTALLS = {
     "pulumi": "get.pulumi.com",
     "pulumi-datarobot": "pulumi plugin install resource datarobot",
     "pulumi-command": "pulumi plugin install resource command",
-    "opencode": "opencode.ai/install",
+    "opencode": "anomalyco/opencode/releases",
     "opencode-plugin": "dr plugin install opencode",
     "agent-skills": "ai-agent-skills install",
     "gh": "apk add --no-cache gh",

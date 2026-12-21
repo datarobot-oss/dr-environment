@@ -114,7 +114,7 @@ def test_template_command_profile_selects_the_tools(
 
     assert result.exit_code == 0, result.output
     dockerfile = Path("docker_context/Dockerfile").read_text(encoding="utf-8")
-    assert ("opencode.ai/install" in dockerfile) == opencode
+    assert ("anomalyco/opencode/releases" in dockerfile) == opencode
     assert ("get.pulumi.com" in dockerfile) == pulumi
     assert ("apk add --no-cache gh" in dockerfile) == gh
 

@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.21
+- Install OpenCode from its GitHub release (`opencode-linux-x64.tar.gz`). `https://opencode.ai/install` now installs OpenCode 2.x only, so the image build failed with `Version 1.19.4 is not available for linux-x64`.
+
 ## 0.1.20
 - Keep OpenCode and `openssh-server` in the `dev` profile, so `dev` is `full` without `gh`. A Codespace from `dev` has SSH and SFTP access again. Only `runtime` drops both.
 
