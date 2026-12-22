@@ -44,6 +44,10 @@ echo "HOME=$HOME" >> "$RECORD"
 echo "nat $*" >> "$RECORD"
 exit 0
 """,
+    "drum": """#!/bin/sh
+echo "drum $*" >> "$RECORD"
+exit 0
+""",
     # `-c` is the worker-count probe. Anything else is the MCP dispatch.
     "python": """#!/bin/sh
 if [ "$1" = "-c" ]; then echo 3; else echo "HOME=$HOME" >> "$RECORD"; echo "python $* PYTHONPATH=$PYTHONPATH" >> "$RECORD"; fi
@@ -52,7 +56,7 @@ exit 0
 }
 
 
-def _run(
+def _run(  # noqa: PLR0913 - one keyword per environment knob the entrypoint reads
     tmp_path: Path,
     *,
     entry: str | None,
@@ -62,16 +66,19 @@ def _run(
     home: Path | None = None,
     unset_home: bool = False,
     expect_exit: int = 0,
+    args: tuple[str, ...] = (),
 ) -> tuple[str, str]:
     code_dir = tmp_path / "code"
     code_dir.mkdir()
     script = code_dir / "start_server.sh"
     shutil.copy(ENTRYPOINT, script)
     script.chmod(0o755)
-    if entry == "workflow":
+    if entry in ("workflow", "workflow+custom"):
         (code_dir / "workflow.yaml").write_text("workflow: {}\n", encoding="utf-8")
-    elif entry == "app":
+    elif entry in ("app", "app+custom"):
         (code_dir / "app").mkdir()
+    if entry in ("custom", "workflow+custom", "app+custom"):
+        (code_dir / "custom.py").write_text("", encoding="utf-8")
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -109,7 +116,9 @@ def _run(
 
     # The script runs by path rather than `sh <script>`, because the image chmods and execs
     # it, so the shebang selects the interpreter in production.
-    result = subprocess.run([str(script)], env=env, capture_output=True, text=True, check=False)
+    result = subprocess.run(
+        [str(script), *args], env=env, capture_output=True, text=True, check=False
+    )
     assert result.returncode == expect_exit, result.stderr
     return result.stdout, record.read_text(encoding="utf-8") if record.is_file() else ""
 
@@ -156,6 +165,32 @@ def test_an_app_directory_starts_the_mcp_server(tmp_path: Path) -> None:
     assert "nat dragent serve" not in recorded
 
 
+def test_a_custom_py_starts_the_drum_server_with_the_platforms_arguments(tmp_path: Path) -> None:
+    """A DRUM custom model (a `custom.py` and no `workflow.yaml`) is served by `drum server`,
+    which DataRobot configures through the arguments it passes to the entrypoint.
+    """
+    _, recorded = _run(tmp_path, entry="custom", offline=True, args=("--address", "0.0.0.0:8080"))
+
+    assert "drum server --address 0.0.0.0:8080" in recorded
+    assert "nat dragent serve" not in recorded
+
+
+def test_a_workflow_yaml_wins_over_a_custom_py(tmp_path: Path) -> None:
+    """An agent directory may ship a `custom.py` beside its `workflow.yaml`."""
+    _, recorded = _run(tmp_path, entry="workflow+custom", offline=True)
+
+    assert "nat dragent serve" in recorded
+    assert "drum server" not in recorded
+
+
+def test_a_custom_py_wins_over_an_app_directory(tmp_path: Path) -> None:
+    """A DRUM custom model may carry an `app/` package of helpers beside its `custom.py`."""
+    _, recorded = _run(tmp_path, entry="app+custom", offline=True)
+
+    assert "drum server" in recorded
+    assert "python -m app.main" not in recorded
+
+
 def test_the_mcp_server_keeps_the_image_pythonpath(tmp_path: Path) -> None:
     """The FIPS image puts its guard on PYTHONPATH; replacing it would start the server unguarded."""
     _, recorded = _run(tmp_path, entry="app", offline=True, pythonpath="/etc/datarobot-fips")
@@ -199,3 +234,4 @@ def test_neither_entry_point_fails_with_a_readable_error(tmp_path: Path) -> None
     stdout, _ = _run(tmp_path, entry=None, offline=True, expect_exit=1)
 
     assert "No valid entry point found" in stdout
+    assert "custom.py" in stdout

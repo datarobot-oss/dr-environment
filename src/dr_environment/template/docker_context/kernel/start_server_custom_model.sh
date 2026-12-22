@@ -17,7 +17,8 @@
 # Adapted from datarobot/datarobot-user-models
 # (public_dropin_environments/python311_genai_agents/start_server_custom_model.sh),
 # relicensed Apache-2.0 for this repository. Modified: air-gap cache handling added,
-# DRUM path removed, worker resolution changed.
+# the agent branch keyed on workflow.yaml instead of a DRUM runtime parameter, worker
+# resolution changed.
 
 # =============================================================================
 # Startup script for Custom Model or MCP Server environments
@@ -83,7 +84,20 @@ if [ -f "$SCRIPT_DIR/workflow.yaml" ]; then
 fi
 
 # -----------------------------------------------------------------------------
-# Option 2: MCP Server
+# Option 2: Custom Model with DRUM Server
+# Requires: custom.py file in the same directory, and datarobot-drum in the model's
+# own uv.lock, which the sync above installed
+# -----------------------------------------------------------------------------
+if [ -f "$SCRIPT_DIR/custom.py" ]; then
+    echo "Starting Custom Model environment with DRUM prediction server"
+    echo
+    echo "Executing command: drum server $*"
+    echo
+    exec drum server "$@"
+fi
+
+# -----------------------------------------------------------------------------
+# Option 3: MCP Server
 # Requires: app/ directory in the same location
 # -----------------------------------------------------------------------------
 if [ -d "$SCRIPT_DIR/app" ]; then
@@ -102,5 +116,6 @@ fi
 echo "Error: No valid entry point found in $SCRIPT_DIR"
 echo "This script requires one of the following:"
 echo "  - workflow.yaml file for dragent-based Agents"
+echo "  - custom.py file for DRUM-based Custom Models"
 echo "  - app/ directory for MCP Server applications"
 exit 1

@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.23
+- Start a DRUM custom model from `/opt/code/start_server.sh`: a `custom.py` in the uploaded code now runs `drum server` with the platform's arguments. A `workflow.yaml` still wins, then `custom.py`, then `app/`. Before, such a model stopped at "No valid entry point found".
+- Bake the `cl100k_base`, `o200k_base`, `p50k_base` and `r50k_base` encodings into the image and set `TIKTOKEN_CACHE_DIR` to them, so tiktoken (used by litellm and langchain-openai) reads its encodings from the image instead of downloading them on first use. On a `--fips` image, tiktoken also needs `usedforsecurity=False` on the SHA-1 that names its cache files, which the image's OpenSSL config rejects. Until tiktoken passes it, the baked files do not load there.
+- Set `PULUMI_DATAROBOT_PLUGIN_VERSION` in the `full` and `dev` images to the version of the baked plugin, so a Taskfile that reads it uses the baked plugin and does not try to download another one.
+
 ## 0.1.22
 - `--fips` refuses a template whose custom app locks another `cryptography` or `grpcio` than the image preinstalls. The error names both versions and the `uv lock --upgrade-package` command. Before, the image built and the app failed at deploy. The app is the component named like the Pulumi file with the `ApplicationSource(` call.
 

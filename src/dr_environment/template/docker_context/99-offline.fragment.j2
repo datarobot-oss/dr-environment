@@ -39,6 +39,8 @@ ARG VENV_PATH=/etc/system/kernel/.venv
 LABEL com.datarobot.repo-name="dr-environment"
 LABEL com.datarobot.repo-sha=$GIT_COMMIT
 
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 {% if cache_stages %}
 USER root
 {% for cache_path in cache_paths %}
@@ -61,7 +63,8 @@ RUN chmod -R a+rwX {{ uv_cache }}
 # Custom-model host capability. DataRobot builds each deployed model FROM this image and
 # runs /opt/code/start_server.sh; the stock GenAI Agents EE provides it, so this image must
 # too. The script dispatches on the uploaded files: workflow.yaml -> agent
-# (nat dragent serve), app/ -> MCP server (python -m app.main). Deployed models run as
+# (nat dragent serve), custom.py -> DRUM custom model (drum server), app/ -> MCP server
+# (python -m app.main). Deployed models run as
 # uid 1000, not this image's notebooks user, so the venv dir start_server.sh creates (and
 # the baked uv cache it installs from, above) must be writable by any uid.
 USER root
@@ -69,6 +72,16 @@ COPY kernel/start_server_custom_model.sh /opt/code/start_server.sh
 RUN sed -i 's/\r$//' /opt/code/start_server.sh \
     && chmod a+x /opt/code/start_server.sh \
     && mkdir -p /opt/venv && chmod a+rwx /opt/venv
+
+# tiktoken downloads an encoding on first use, which fails with no network. Bake the encodings
+# that litellm and langchain-openai load, under the file names tiktoken looks up (the SHA-1 of
+# each encoding's URL), and point tiktoken at them with TIKTOKEN_CACHE_DIR below. tiktoken checks
+# each file's SHA-256 when it loads it.
+RUN mkdir -p /opt/cache/tiktoken \
+    && for name in cl100k_base o200k_base p50k_base r50k_base; do \
+        url="https://openaipublic.blob.core.windows.net/encodings/${name}.tiktoken"; \
+        curl -fsSL "$url" -o "/opt/cache/tiktoken/$(printf '%s' "$url" | sha1sum | cut -d' ' -f1)" || exit 1; \
+    done
 
 {% if fips -%}
 {% if fips_preinstall -%}
@@ -79,7 +92,6 @@ RUN uv pip install --system{% for p in fips_source_build_packages %} --no-binary
 {% endif -%}
 # Every grpcio and cryptography build in the caches and the system Python must link the system OpenSSL (see the
 # FIPS block in the base stage), and the wheelhouse must hold their sources, not PyPI wheels.
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN bad=$(find {{ uv_cache }} {{ wheelhouse }} /usr/lib/python3*/site-packages -name 'cygrpc*.so' -o -path '*cryptography*' -name '_rust*.so' \
         | while read -r so; do readelf -d "$so" | grep -q 'libssl\.so\.4' || echo "$so"; done) \
     && if [ -n "$bad" ]; then echo "not linked to the system OpenSSL: $bad"; exit 1; fi \
@@ -138,4 +150,5 @@ ENV HOME=/home/notebooks \
     GOPROXY=off \
     DEEPEVAL_HOME=/tmp/.deepeval \
     DEEPEVAL_TELEMETRY_OPT_OUT="YES" \
-    LITELLM_LOCAL_MODEL_COST_MAP=True
+    LITELLM_LOCAL_MODEL_COST_MAP=True \
+    TIKTOKEN_CACHE_DIR=/opt/cache/tiktoken
