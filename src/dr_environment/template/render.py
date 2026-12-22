@@ -25,7 +25,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from dr_environment.template.cache.stages import UV_CACHE, WHEELHOUSE, CacheStage
-from dr_environment.template.models import Profile
+from dr_environment.template.models import Component, Ecosystem, Profile
 from dr_environment.template.versions import parse_tool_versions, python_version
 
 #: Packages the --fips image builds from source against the system OpenSSL. The base
@@ -139,7 +139,7 @@ def fips_preinstall_specs(lockfiles: Iterable[Path]) -> list[str]:
     into the system Python and the install finds them already satisfied.
 
     A stopgap: the system Python holds one version per package, so it only works for a
-    template with one app (``count_custom_apps``), whose lock has the newest versions. It can
+    template with one app, whose lock has the newest versions (``fips_app_lock_errors``). It can
     go once app builds reuse the image's uv cache instead of ``--no-cache``, or apps are retired.
     """
     newest: dict[str, str] = {}
@@ -158,13 +158,49 @@ def fips_preinstall_specs(lockfiles: Iterable[Path]) -> list[str]:
 _NON_TEMPLATE_DIRS = {".venv", "venv", "node_modules", ".git", "tests"}
 
 
-def count_custom_apps(template_path: Path) -> int:
-    """Count the ``ApplicationSource(`` calls in the template's Pulumi code: one per app."""
-    count = 0
-    for source in template_path.rglob("*.py"):
-        if _NON_TEMPLATE_DIRS.isdisjoint(source.relative_to(template_path).parts):
-            count += len(re.findall(r"\bApplicationSource\(", source.read_text(encoding="utf-8")))
-    return count
+def custom_app_sources(template_path: Path) -> list[Path]:
+    """Return the Pulumi file of each ``ApplicationSource(`` call in the template: one per app."""
+    return [
+        source
+        for source in sorted(template_path.rglob("*.py"))
+        if _NON_TEMPLATE_DIRS.isdisjoint(source.relative_to(template_path).parts)
+        for _ in re.findall(r"\bApplicationSource\(", source.read_text(encoding="utf-8"))
+    ]
+
+
+def fips_app_lock_errors(
+    app_source: Path, components: Iterable[Component], specs: Iterable[str]
+) -> list[str]:
+    """Return one message per ``specs`` package the app's lock holds at another version.
+
+    The app is the component named like ``app_source``, the Pulumi file that declares it
+    (``infra/infra/fastapi_server.py`` for ``fastapi_server``). No such component: no check.
+    """
+    lock = next(
+        (
+            info.lockfile
+            for component in components
+            if app_source.stem in (component.name, component.source_dir.name)
+            for info in component.manifests
+            if info.ecosystem == Ecosystem.PYTHON and info.lockfile
+        ),
+        None,
+    )
+    if lock is None:
+        return []
+    packages = tomllib.loads(lock.read_text(encoding="utf-8")).get("package", [])
+    locked = {package.get("name"): package.get("version") for package in packages}
+    app = lock.parent.name
+    errors = []
+    for spec in specs:
+        name, version = spec.split("==")
+        if locked.get(name, version) != version:
+            errors.append(
+                f"{app}/{lock.name} has {name} {locked[name]}, but the --fips image preinstalls "
+                f"{version} and the offline app build cannot compile another. Run "
+                f"`uv lock --upgrade-package {name}=={version}` in {app}."
+            )
+    return errors
 
 
 def _version_key(version: str) -> tuple[int, ...]:

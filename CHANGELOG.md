@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.22
+- `--fips` refuses a template whose custom app locks another `cryptography` or `grpcio` than the image preinstalls. The error names both versions and the `uv lock --upgrade-package` command. Before, the image built and the app failed at deploy. The app is the component named like the Pulumi file with the `ApplicationSource(` call.
+
 ## 0.1.21
 - Install OpenCode from its GitHub release (`opencode-linux-x64.tar.gz`). `https://opencode.ai/install` now installs OpenCode 2.x only, so the image build failed with `Version 1.19.4 is not available for linux-x64`.
 

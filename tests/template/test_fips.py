@@ -26,9 +26,11 @@ from pathlib import Path
 import pytest
 
 from dr_environment.template.cache.stages import CacheStage
+from dr_environment.template.models import Component, Ecosystem, ManifestInfo
 from dr_environment.template.render import (
-    count_custom_apps,
+    custom_app_sources,
     docker_context_root,
+    fips_app_lock_errors,
     fips_preinstall_specs,
     render_base_fragment,
     render_offline_fragment,
@@ -225,7 +227,32 @@ def test_custom_apps_are_counted_by_their_application_source_calls(tmp_path: Pat
         (tmp_path / skipped).mkdir(parents=True)
         (tmp_path / skipped / "m.py").write_text("ApplicationSource(\n", encoding="utf-8")
 
-    assert count_custom_apps(tmp_path) == 1
+    assert custom_app_sources(tmp_path) == [infra / "app.py"]
 
     (infra / "second.py").write_text("ApplicationSource(resource_name='b')\n", encoding="utf-8")
-    assert count_custom_apps(tmp_path) == 2
+    assert len(custom_app_sources(tmp_path)) == 2
+
+
+def test_the_app_lock_must_hold_the_preinstalled_versions(tmp_path: Path) -> None:
+    def component(name: str, packages: dict[str, str]) -> Component:
+        (tmp_path / name).mkdir(exist_ok=True)
+        lock = _lock(tmp_path / name / "uv.lock", packages)
+        manifest = ManifestInfo(Ecosystem.PYTHON, lock.with_name("pyproject.toml"), lock)
+        return Component(name, lock.parent, manifests=[manifest])
+
+    infra = component("infra", {"cryptography": "51.0.1"})
+    app_source = tmp_path / "infra" / "infra" / "fastapi_server.py"
+
+    def errors(app_packages: dict[str, str]) -> list[str]:
+        components = [component("fastapi_server", app_packages), infra]
+        locks = [c.manifests[0].lockfile for c in components]
+        return fips_app_lock_errors(app_source, components, fips_preinstall_specs(locks))
+
+    (drifted,) = errors({"cryptography": "50.0.2", "grpcio": "1.85.1"})
+    assert "fastapi_server/uv.lock has cryptography 50.0.2" in drifted
+    assert "preinstalls 51.0.1" in drifted
+    assert "`uv lock --upgrade-package cryptography==51.0.1` in fastapi_server" in drifted
+
+    assert errors({"cryptography": "51.0.1", "grpcio": "1.85.1"}) == []
+    assert errors({"httpx": "1"}) == []
+    assert fips_app_lock_errors(tmp_path / "other.py", [infra], ["cryptography==52.0.0"]) == []

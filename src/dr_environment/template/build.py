@@ -30,7 +30,8 @@ from dr_environment.template.models import ComponentStrategy, Ecosystem, Profile
 from dr_environment.template.render import (
     assemble_dockerfile,
     copy_fragment_assets,
-    count_custom_apps,
+    custom_app_sources,
+    fips_app_lock_errors,
     fips_preinstall_specs,
     render_base_fragment,
     render_build_deps_fragment,
@@ -78,15 +79,30 @@ def build(
 
     components = discover_components(template_path)
     validate_all(components, skipped)
-    if fips_base_image and (apps := count_custom_apps(template_path)) > 1:
-        raise ValidationError(
-            [
-                f"--fips supports a template with one custom app; found {apps}. The image "
-                "preinstalls one version of cryptography and grpcio for offline app builds."
-            ]
-        )
     for component in components:
         inspect_component(component, skipped)
+
+    python_lockfiles = [
+        info.lockfile
+        for component in components
+        if component.strategy == ComponentStrategy.DEFAULT
+        for info in component.manifests
+        if info.ecosystem == Ecosystem.PYTHON and info.lockfile
+    ]
+    fips_preinstall: list[str] = []
+    if fips_base_image:
+        apps = custom_app_sources(template_path)
+        if len(apps) > 1:
+            raise ValidationError(
+                [
+                    f"--fips supports a template with one custom app; found {len(apps)}. The "
+                    "image preinstalls one version of cryptography and grpcio for offline app "
+                    "builds."
+                ]
+            )
+        fips_preinstall = fips_preinstall_specs(python_lockfiles)
+        if apps and (errors := fips_app_lock_errors(apps[0], components, fips_preinstall)):
+            raise ValidationError(errors)
 
     if docker_context.exists():
         shutil.rmtree(docker_context)
@@ -119,17 +135,11 @@ def build(
     ):
         stages[component.name] = stage
 
-    python_lockfiles = [
-        info.lockfile
-        for component in active
-        for info in component.manifests
-        if info.ecosystem == Ecosystem.PYTHON and info.lockfile
-    ]
     render_offline_fragment(
         docker_context,
         cache_stages=[stages[c.name] for c in components if c.name in stages],
         fips=fips_base_image is not None,
-        fips_preinstall=fips_preinstall_specs(python_lockfiles) if fips_base_image else (),
+        fips_preinstall=fips_preinstall,
     )
     assemble_dockerfile(docker_context)
 
