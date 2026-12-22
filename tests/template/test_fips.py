@@ -256,3 +256,6 @@ def test_the_app_lock_must_hold_the_preinstalled_versions(tmp_path: Path) -> Non
     assert errors({"cryptography": "51.0.1", "grpcio": "1.85.1"}) == []
     assert errors({"httpx": "1"}) == []
     assert fips_app_lock_errors(tmp_path / "other.py", [infra], ["cryptography==52.0.0"]) == []
+
+    hyphenated = component("fastapi-server", {"cryptography": "50.0.2"})
+    assert len(fips_app_lock_errors(app_source, [hyphenated], ["cryptography==51.0.1"])) == 1

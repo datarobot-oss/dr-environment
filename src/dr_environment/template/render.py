@@ -169,18 +169,21 @@ def custom_app_sources(template_path: Path) -> list[Path]:
 
 
 def fips_app_lock_errors(
-    app_source: Path, components: Iterable[Component], specs: Iterable[str]
+    app_source: Path, components: Iterable[Component], specs: Sequence[str]
 ) -> list[str]:
     """Return one message per ``specs`` package the app's lock holds at another version.
 
     The app is the component named like ``app_source``, the Pulumi file that declares it
-    (``infra/infra/fastapi_server.py`` for ``fastapi_server``). No such component: no check.
+    (``infra/infra/fastapi_server.py`` for ``fastapi_server``), ``-`` and ``_`` alike. No
+    such component: no check.
     """
+    stem = app_source.stem.replace("-", "_")
     lock = next(
         (
             info.lockfile
             for component in components
-            if app_source.stem in (component.name, component.source_dir.name)
+            if stem
+            in (component.name.replace("-", "_"), component.source_dir.name.replace("-", "_"))
             for info in component.manifests
             if info.ecosystem == Ecosystem.PYTHON and info.lockfile
         ),
@@ -188,18 +191,17 @@ def fips_app_lock_errors(
     )
     if lock is None:
         return []
-    packages = tomllib.loads(lock.read_text(encoding="utf-8")).get("package", [])
-    locked = {package.get("name"): package.get("version") for package in packages}
     app = lock.parent.name
     errors = []
-    for spec in specs:
-        name, version = spec.split("==")
-        if locked.get(name, version) != version:
-            errors.append(
-                f"{app}/{lock.name} has {name} {locked[name]}, but the --fips image preinstalls "
-                f"{version} and the offline app build cannot compile another. Run "
-                f"`uv lock --upgrade-package {name}=={version}` in {app}."
-            )
+    for package in tomllib.loads(lock.read_text(encoding="utf-8")).get("package", []):
+        for spec in specs:
+            name, version = spec.split("==")
+            if package.get("name") == name and package.get("version") != version:
+                errors.append(
+                    f"{app}/{lock.name} has {name} {package.get('version')}, but the --fips "
+                    f"image preinstalls {version} and the offline app build cannot compile "
+                    f"another. Run `uv lock --upgrade-package {name}=={version}` in {app}."
+                )
     return errors
 
 
