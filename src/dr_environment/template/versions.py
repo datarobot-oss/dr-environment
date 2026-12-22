@@ -34,7 +34,6 @@ class ToolVersions:
     task: str
     pulumi: str
     opencode: str
-    opencode_datarobot_skills: str
     copier: str
     datarobot: str
     pulumi_datarobot: str
@@ -51,7 +50,6 @@ _DEFAULTS = {
     # The opencode plugin requires this version. With an older one, `dr opencode` downloads the
     # required version at start, which fails without network.
     "opencode": "1.19.4",
-    "opencode_datarobot_skills": "1.34.0",
     "copier": "9.17.0",
     "datarobot": "3.19.0",
     "pulumi_datarobot": "0.10.43",
@@ -63,7 +61,6 @@ _YAML_KEYS = {
     "datarobot": "drdev",
     "pulumi_datarobot": "pulumi-datarobot",
     "pulumi_command": "pulumi-command",
-    "opencode_datarobot_skills": "opencode-datarobot-skills",
 }
 
 # An exact Wolfi apk suffix, not a floor like the tools above, hence its own allowlist —
@@ -105,7 +102,6 @@ def parse_tool_versions(versions: dict) -> ToolVersions:
         task=_minimum_version(versions, "task"),
         pulumi=_minimum_version(versions, "pulumi"),
         opencode=_minimum_version(versions, "opencode"),
-        opencode_datarobot_skills=_minimum_version(versions, "opencode_datarobot_skills"),
         copier=_minimum_version(versions, "copier"),
         datarobot=_minimum_version(versions, "datarobot"),
         pulumi_datarobot=_release_tag(_minimum_version(versions, "pulumi_datarobot")),

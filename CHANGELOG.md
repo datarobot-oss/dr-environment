@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## 0.1.23
-- Preinstall OpenCode's plugin dependencies and the `opencode-datarobot-skills` plugin (1.34.0) in `~/.opencode`, and point `DR_OPENCODE_BUNDLED_PLUGIN` at the plugin, so `dr opencode` loads it from the image. OpenCode otherwise installs them on every start, which hides its UI and fails with the image's offline npm. An application template can set the plugin version with `opencode-datarobot-skills.minimum-version` in `versions.yaml`.
+- Preinstall OpenCode's plugin dependencies and the `opencode-datarobot-skills` plugin (1.34.0) in `~/.opencode`, and point `DR_OPENCODE_BUNDLED_PLUGIN` at the plugin, so `dr opencode` loads it from the image. OpenCode otherwise installs them on every start, which hides its UI and fails with the image's offline npm.
 - Copy the DataRobot skills from that plugin into `~/.config/opencode/skills`, replacing the `npx ai-agent-skills install` step, so the skills and the plugin share one version.
 
 ## 0.1.22

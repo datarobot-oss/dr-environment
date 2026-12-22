@@ -105,7 +105,6 @@ def render_versions_fragment(
         task_version=tools.task,
         pulumi_version=tools.pulumi,
         opencode_version=tools.opencode,
-        opencode_datarobot_skills_version=tools.opencode_datarobot_skills,
         copier_version=tools.copier,
         datarobot_version=tools.datarobot,
         pulumi_datarobot_version=tools.pulumi_datarobot,

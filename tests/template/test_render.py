@@ -122,7 +122,6 @@ def test_render_versions_fragment_installs_all_tools(tmp_path: Path) -> None:
     # The rest have no versions.yaml key, so they fall back to _DEFAULTS. Asserting against
     # _DEFAULTS rather than literals keeps a default bump from failing the test.
     assert f"OPENCODE_VERSION={_DEFAULTS['opencode']}" in content
-    assert f"OPENCODE_DATAROBOT_SKILLS_VERSION={_DEFAULTS['opencode_datarobot_skills']}" in content
     # A floor, not a pin.
     assert f'uv tool install "copier>={_DEFAULTS["copier"]}"' in content
     assert "copier==" not in content

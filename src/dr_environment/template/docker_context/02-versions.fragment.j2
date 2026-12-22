@@ -24,7 +24,7 @@ ARG GIT_MIN_VERSION={{ git_version }}
 ARG TASK_VERSION={{ task_version }}
 ARG PULUMI_VERSION={{ pulumi_version }}
 ARG OPENCODE_VERSION={{ opencode_version }}
-ARG OPENCODE_DATAROBOT_SKILLS_VERSION={{ opencode_datarobot_skills_version }}
+ARG OPENCODE_DATAROBOT_SKILLS_VERSION=1.34.0
 ARG COPIER_VERSION={{ copier_version }}
 ARG DATAROBOT_VERSION={{ datarobot_version }}
 ARG PULUMI_DATAROBOT_VERSION={{ pulumi_datarobot_version }}
@@ -137,7 +137,6 @@ RUN curl -fsSL -o /tmp/opencode.tar.gz "https://github.com/anomalyco/opencode/re
     && tar -xzf /tmp/opencode.tar.gz -C /home/notebooks/.opencode/bin \
     && rm /tmp/opencode.tar.gz
 
-# opencode-datarobot-skills ({{ opencode_datarobot_skills_version }}; default when not listed in the application template)
 # Preinstall opencode plugin dependencies in ~/.opencode, so opencode doesn't install them on every
 # start (the image's npm is offline at runtime). The overrides pin patched versions of transitive
 # packages that @opencode-ai/plugin pins exactly.
