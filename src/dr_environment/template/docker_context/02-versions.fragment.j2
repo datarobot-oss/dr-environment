@@ -24,6 +24,7 @@ ARG GIT_MIN_VERSION={{ git_version }}
 ARG TASK_VERSION={{ task_version }}
 ARG PULUMI_VERSION={{ pulumi_version }}
 ARG OPENCODE_VERSION={{ opencode_version }}
+ARG OPENCODE_DATAROBOT_SKILLS_VERSION={{ opencode_datarobot_skills_version }}
 ARG COPIER_VERSION={{ copier_version }}
 ARG DATAROBOT_VERSION={{ datarobot_version }}
 ARG PULUMI_DATAROBOT_VERSION={{ pulumi_datarobot_version }}
@@ -109,9 +110,6 @@ RUN dr plugin install xp \
     && dr plugin install opencode \
     && dr plugin install assist
 
-# Pre-install datarobot skills for opencode
-RUN npx -y ai-agent-skills install datarobot-oss/datarobot-agent-skills --agent opencode
-
 # Pre-create the Agent Assist venv by running its own plugin script, so wheel selection,
 # Python pin, and dependency resolution stay exactly whatever dr-assist.sh itself does
 USER root
@@ -138,6 +136,28 @@ RUN curl -fsSL -o /tmp/opencode.tar.gz "https://github.com/anomalyco/opencode/re
     && mkdir -p /home/notebooks/.opencode/bin \
     && tar -xzf /tmp/opencode.tar.gz -C /home/notebooks/.opencode/bin \
     && rm /tmp/opencode.tar.gz
+
+# opencode-datarobot-skills ({{ opencode_datarobot_skills_version }}; default when not listed in the application template)
+# Preinstall opencode plugin dependencies in ~/.opencode, so opencode doesn't install them on every
+# start (the image's npm is offline at runtime). The overrides pin patched versions of transitive
+# packages that @opencode-ai/plugin pins exactly.
+# Preinstall the opencode-datarobot-skills plugin next to them. dr opencode loads it from
+# DR_OPENCODE_BUNDLED_PLUGIN.
+RUN { [ -f /home/notebooks/.opencode/package.json ] || echo '{}' > /home/notebooks/.opencode/package.json; } \
+    && npm pkg set --prefix /home/notebooks/.opencode --json \
+        'overrides={"cross-spawn":"7.1.1","zod":"4.6.6","toml":"5.0.1","@opencode-ai/plugin":{"effect":"4.0.0-beta.103"}}' \
+    && npm install --prefix /home/notebooks/.opencode --no-audit --no-fund --ignore-scripts --save-exact \
+        --cache /tmp/opencode-npm-cache \
+        "@opencode-ai/plugin@${OPENCODE_VERSION}" \
+        "opencode-datarobot-skills@${OPENCODE_DATAROBOT_SKILLS_VERSION}" \
+    && rm -rf /tmp/opencode-npm-cache
+
+ENV DR_OPENCODE_BUNDLED_PLUGIN=/home/notebooks/.opencode/node_modules/opencode-datarobot-skills
+
+# Preinstall opencode skills from the plugin above, so both share one pinned version.
+# dr opencode copies them to ~/storage on first launch; use a real copy, as it doesn't follow symlinks.
+RUN mkdir -p /home/notebooks/.config/opencode/skills \
+    && cp -r /home/notebooks/.opencode/node_modules/opencode-datarobot-skills/skills/. /home/notebooks/.config/opencode/skills/
 {% endif %}
 
 ENV PATH="/home/notebooks/.local/bin:$PATH"
