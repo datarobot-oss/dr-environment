@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.23
+- Preinstall OpenCode's plugin dependencies and the `opencode-datarobot-skills` plugin (1.34.0) in `~/.opencode`, and point `DR_OPENCODE_BUNDLED_PLUGIN` at the plugin, so `dr opencode` loads it from the image. OpenCode otherwise installs them on every start, which hides its UI and fails with the image's offline npm.
+- Copy the DataRobot skills from that plugin into `~/.config/opencode/skills`, replacing the `npx ai-agent-skills install` step, so the skills and the plugin share one version.
+
 ## 0.1.22
 - `--fips` refuses a template whose custom app locks another `cryptography` or `grpcio` than the image preinstalls. The error names both versions and the `uv lock --upgrade-package` command. Before, the image built and the app failed at deploy. The app is the component named like the Pulumi file with the `ApplicationSource(` call.
 
