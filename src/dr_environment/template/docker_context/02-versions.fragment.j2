@@ -130,6 +130,10 @@ RUN pulumi login --local
 RUN pulumi plugin install resource datarobot "$PULUMI_DATAROBOT_VERSION" \
     --server github://api.github.com/datarobot-community/pulumi-datarobot
 
+# The application template's Taskfile installs the plugin version in this variable, and a default of
+# its own when it is unset. A default that differs from the baked version fetches a release from GitHub.
+ENV PULUMI_DATAROBOT_PLUGIN_VERSION="$PULUMI_DATAROBOT_VERSION"
+
 # versions.yaml — pulumi-command provider ({{ pulumi_command_version }}; default when not listed in the application template)
 RUN pulumi plugin install resource command "$PULUMI_COMMAND_VERSION"
 

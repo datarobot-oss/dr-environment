@@ -24,6 +24,9 @@ import sys
 
 import fips_guard
 
+# Only in dr-environment, whose openssl.cnf patch rejects plain SHA-1.
+import fips_uuid5  # noqa: F401
+
 # Case and surrounding spaces are ignored, so "True" or " true " still enforce instead of failing open.
 enforce = os.environ.get("DATAROBOT_FIPS_ENFORCE", "").strip().lower()
 

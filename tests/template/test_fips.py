@@ -259,3 +259,30 @@ def test_the_app_lock_must_hold_the_preinstalled_versions(tmp_path: Path) -> Non
 
     hyphenated = component("fastapi-server", {"cryptography": "50.0.2"})
     assert len(fips_app_lock_errors(app_source, [hyphenated], ["cryptography==51.0.1"])) == 1
+
+
+@pytest.mark.parametrize("name", ["python.org", b"python.org"])
+def test_uuid5_works_where_openssl_rejects_sha1_for_security(name: str | bytes) -> None:
+    """The `--fips` image rejects a plain `hashlib.sha1`, which `uuid.uuid5` calls before
+    Python 3.14. The expected UUID is the one in the Python documentation.
+    """
+    probe = f"""
+import hashlib, uuid
+
+real = hashlib.sha1
+
+def strict(data=b"", *, usedforsecurity=True):
+    if usedforsecurity:
+        raise ValueError("unsupported")
+    return real(data, usedforsecurity=False)
+
+hashlib.sha1 = strict
+print(uuid.uuid5(uuid.NAMESPACE_DNS, {name!r}))
+"""
+    env = {**os.environ, "PYTHONPATH": str(GUARD_DIR), "DATAROBOT_FIPS_ENFORCE": "false"}
+
+    result = subprocess.run(
+        [sys.executable, "-c", probe], env=env, capture_output=True, text=True, check=False
+    )
+
+    assert result.stdout.strip() == "886313e1-3b8a-5372-9b90-0c9aee199e5d", result.stderr

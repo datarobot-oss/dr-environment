@@ -166,6 +166,8 @@ repository, without a tag.
   process whose FIPS module fails, with exit 78. `DATAROBOT_FIPS_ENFORCE=false` turns it off.
 - OpenSSL's legacy provider is replaced by the default one in the final stage, after every
   build step, so `hashlib.md5()` raises in the image and `md5(usedforsecurity=False)` still works.
+- A plain `hashlib.sha1()` raises too. `uuid.uuid5` calls it before Python 3.14, so the image marks
+  that call as not used for security. Any other caller has to pass `usedforsecurity=False`.
 
 Node and Pulumi's Go crypto are not FIPS-validated builds.
 
